@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SlotBook — Appointment Booking</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green:       #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark:  #0F6E56;
+    --red:         #D85A30;
+    --red-light:   #FAECE7;
+    --text:        #1a1a1a;
+    --text-muted:  #6b7280;
+    --border:      #e5e7eb;
+    --bg:          #f9fafb;
+    --white:       #ffffff;
+    --radius:      10px;
+    --shadow:      0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Header ── */
+  .header { background: var(--white); border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; }
+  .logo { width: 36px; height: 36px; background: var(--green); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo svg { width: 20px; height: 20px; }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header p  { font-size: 13px; color: var(--text-muted); }
+
+  /* ── Layout ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+  .two-col { display: grid; grid-template-columns: 1fr 340px; gap: 1.5rem; align-items: start; }
+  @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* ── Nav ── */
+  .nav { display: flex; gap: 4px; background: var(--border); padding: 4px; border-radius: 8px; width: fit-content; margin-bottom: 1.5rem; }
+  .nav-btn { padding: 7px 18px; border-radius: 6px; border: none; background: transparent; font-size: 13px; cursor: pointer; color: var(--text-muted); transition: all .15s; font-weight: 500; }
+  .nav-btn.active { background: var(--white); color: var(--text); box-shadow: var(--shadow); }
+
+  /* ── Stats ── */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+  .stat-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .stat-value { font-size: 24px; font-weight: 600; }
+
+  /* ── Date pills ── */
+  .date-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 1.25rem; }
+  .date-pill { padding: 7px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--white); font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text-muted); transition: all .15s; font-weight: 500; }
+  .date-pill.active { background: var(--green); color: #fff; border-color: var(--green); }
+
+  /* ── Slot grid ── */
+  .section-label { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+  .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .slot { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 10px; cursor: pointer; transition: all .15s; text-align: center; }
+  .slot:hover:not(.booked) { border-color: var(--green); background: var(--green-light); }
+  .slot.selected { border: 2px solid var(--green); background: var(--green-light); }
+  .slot.booked { background: var(--bg); opacity: .55; cursor: not-allowed; }
+  .slot-time { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .slot-badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; display: inline-block; }
+  .badge-avail    { background: var(--green-light); color: var(--green-dark); }
+  .badge-booked   { background: var(--bg); color: var(--text-muted); border: 1px solid var(--border); }
+  .badge-selected { background: #9FE1CB; color: #085041; }
+
+  /* ── Booking panel ── */
+  .panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow); }
+  .panel-title { font-size: 15px; font-weight: 600; margin-bottom: 1rem; }
+  .hint { font-size: 13px; color: var(--text-muted); text-align: center; padding: 1.5rem; border: 1px dashed var(--border); border-radius: 8px; }
+  .selected-info { background: var(--green-light); color: var(--green-dark); font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-bottom: 1rem; font-weight: 500; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+  .form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--white); transition: border .15s; }
+  .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,.1); }
+  .btn { width: 100%; padding: 10px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all .15s; margin-top: 4px; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-green:hover { background: var(--green-dark); }
+  .btn-green:disabled { background: #9FE1CB; cursor: not-allowed; }
+
+  /* ── Bookings list ── */
+  .booking-item { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .booking-name { font-size: 14px; font-weight: 600; }
+  .booking-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .badge-confirmed { font-size: 11px; padding: 4px 10px; background: var(--green-light); color: var(--green-dark); border-radius: 20px; font-weight: 600; }
+  .btn-cancel { font-size: 11px; padding: 5px 10px; background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: 20px; cursor: pointer; font-family: inherit; transition: all .15s; margin-left: 8px; }
+  .btn-cancel:hover { background: var(--red-light); color: var(--red); border-color: var(--red); }
+  .empty { text-align: center; padding: 3rem; color: var(--text-muted); font-size: 14px; }
+
+  /* ── Toast ── */
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; color: #fff; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 999; }
+  .toast.show { opacity: 1; }
+
+  /* ── Loader ── */
+  .loader { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 13px; }
+
+  /* ── Error banner ── */
+  .error-banner { background: var(--red-light); color: var(--red); padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 1rem; display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+      <line x1="3" y1="10" x2="21" y2="10"/>
+      <line x1="9" y1="15" x2="15" y2="15"/>
+    </svg>
+  </div>
+  <div>
+    <h1>SlotBook</h1>
+    <p>Schedule and manage your appointments</p>
+  </div>
+</div>
+
+<div class="container">
+  <div class="nav">
+    <button class="nav-btn active" onclick="showSection('available', this)">Available slots</button>
+    <button class="nav-btn" onclick="showSection('bookings', this)">My bookings</button>
+  </div>
+
+  <!-- ── Available Slots ── -->
+  <div id="section-available">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Total slots</div><div class="stat-value" id="stat-total">—</div></div>
+      <div class="stat"><div class="stat-label">Available</div><div class="stat-value" id="stat-avail" style="color:var(--green)">—</div></div>
+      <div class="stat"><div class="stat-label">Booked</div><div class="stat-value" id="stat-booked" style="color:var(--red)">—</div></div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="date-row" id="date-row"></div>
+        <div class="section-label" id="slots-label">Loading slots…</div>
+        <div id="slots-grid" class="slots-grid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Book a slot</div>
+        <div class="error-banner" id="form-error"></div>
+        <div id="hint" class="hint">Select a time slot to continue</div>
+        <div id="booking-form" style="display:none">
+          <div class="selected-info" id="selected-info"></div>
+          <div class="form-group"><label>Full name *</label><input id="f-name" type="text" placeholder="Arjun Sharma"/></div>
+          <div class="form-group"><label>Phone *</label><input id="f-phone" type="tel" placeholder="+91 98765 43210"/></div>
+          <div class="form-group"><label>Email</label><input id="f-email" type="email" placeholder="arjun@email.com"/></div>
+          <div class="form-group"><label>Service type</label>
+            <select id="f-service">
+              <option>Consultation</option><option>Interview</option>
+              <option>Demo</option><option>Support</option><option>Other</option>
+            </select>
+          </div>
+          <button class="btn btn-green" id="btn-book" onclick="confirmBooking()">Confirm booking</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Bookings List ── -->
+  <div id="section-bookings" style="display:none">
+    <div id="bookings-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';   // same origin; set to 'http://localhost:5000' if running separately
+let allSlots    = [];
+let selectedDate = null;
+let selectedSlot = null;
+let dates        = [];
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  await loadSlots();
+}
+
+async function loadSlots() {
+  try {
+    const res  = await fetch(`${API}/api/slots`);
+    allSlots   = await res.json();
+    dates      = [...new Set(allSlots.map(s => s.slot_date))].sort();
+    if (!selectedDate) selectedDate = dates[0];
+    updateStats();
+    renderDates();
+    renderSlots();
+  } catch (e) {
+    document.getElementById('slots-label').textContent = 'Failed to load slots. Is the server running?';
+  }
+}
+
+// ── Stats ────────────────────────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('stat-total').textContent  = allSlots.length;
+  document.getElementById('stat-avail').textContent  = allSlots.filter(s => s.status === 'available').length;
+  document.getElementById('stat-booked').textContent = allSlots.filter(s => s.status === 'booked').length;
+}
+
+// ── Dates ────────────────────────────────────────────────────────────────────
+function renderDates() {
+  const row = document.getElementById('date-row');
+  row.innerHTML = '';
+  dates.forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'date-pill' + (d === selectedDate ? ' active' : '');
+    b.textContent = formatDate(d);
+    b.onclick = () => { selectedDate = d; selectedSlot = null; clearForm(); renderDates(); renderSlots(); };
+    row.appendChild(b);
+  });
+}
+
+function formatDate(d) {
+  const dt   = new Date(d + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  const diff  = Math.round((dt - today) / 86400000);
+  const label = dt.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' });
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  return label;
+}
+
+// ── Slots ────────────────────────────────────────────────────────────────────
+function renderSlots() {
+  const daySlots = allSlots.filter(s => s.slot_date === selectedDate);
+  const avail    = daySlots.filter(s => s.status === 'available').length;
+  document.getElementById('slots-label').textContent =
+    `${avail} of ${daySlots.length} slots available on ${formatDate(selectedDate)}`;
+
+  const grid = document.getElementById('slots-grid');
+  grid.innerHTML = '';
+  daySlots.forEach(s => {
+    const isSelected = selectedSlot && selectedSlot.id === s.id;
+    const card = document.createElement('div');
+    card.className = 'slot' + (s.status === 'booked' ? ' booked' : '') + (isSelected ? ' selected' : '');
+    const badgeClass = isSelected ? 'badge-selected' : s.status === 'available' ? 'badge-avail' : 'badge-booked';
+    const badgeText  = isSelected ? 'Selected' : s.status === 'available' ? 'Available' : 'Booked';
+    card.innerHTML = `<div class="slot-time">${formatTime(s.slot_time)}</div>
+                      <span class="slot-badge ${badgeClass}">${badgeText}</span>`;
+    if (s.status === 'available') card.onclick = () => selectSlot(s);
+    grid.appendChild(card);
+  });
+}
+
+function formatTime(t) {
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  return `${((h % 12) || 12)}:${String(m).padStart(2,'0')} ${ampm}`;
+}
+
+function selectSlot(slot) {
+  selectedSlot = slot;
+  renderSlots();
+  document.getElementById('hint').style.display = 'none';
+  document.getElementById('booking-form').style.display = 'block';
+  document.getElementById('selected-info').textContent =
+    `${formatTime(slot.slot_time)} on ${formatDate(slot.slot_date)}`;
+}
+
+// ── Booking ──────────────────────────────────────────────────────────────────
+async function confirmBooking() {
+  const name    = document.getElementById('f-name').value.trim();
+  const phone   = document.getElementById('f-phone').value.trim();
+  const email   = document.getElementById('f-email').value.trim();
+  const service = document.getElementById('f-service').value;
+  const errEl   = document.getElementById('form-error');
+
+  if (!name || !phone) {
+    errEl.textContent = 'Name and phone number are required.';
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+
+  const btn = document.getElementById('btn-book');
+  btn.disabled = true; btn.textContent = 'Booking…';
+
+  try {
+    const res = await fetch(`${API}/api/book`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slot_id: selectedSlot.id, name, phone, email, service_type: service }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Booking failed');
+    showToast('Booking confirmed!');
+    clearForm();
+    await loadSlots();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Confirm booking';
+  }
+}
+
+function clearForm() {
+  selectedSlot = null;
+  document.getElementById('hint').style.display = 'block';
+  document.getElementById('booking-form').style.display = 'none';
+  document.getElementById('form-error').style.display = 'none';
+  ['f-name','f-phone','f-email'].forEach(id => { document.getElementById(id).value = ''; });
+}
+
+// ── My Bookings ──────────────────────────────────────────────────────────────
+async function loadBookings() {
+  const list = document.getElementById('bookings-list');
+  list.innerHTML = '<div class="loader">Loading…</div>';
+  try {
+    const res  = await fetch(`${API}/api/bookings`);
+    const data = await res.json();
+    if (!data.length) { list.innerHTML = '<div class="empty">No bookings yet.</div>'; return; }
+    list.innerHTML = '';
+    data.forEach(b => {
+      const item = document.createElement('div');
+      item.className = 'booking-item';
+      item.innerHTML = `
+        <div>
+          <div class="booking-name">${b.booked_by}</div>
+          <div class="booking-meta">${formatDate(b.slot_date)} &middot; ${formatTime(b.slot_time)} &middot; ${b.service_type || '—'}</div>
+          <div class="booking-meta">${b.phone}${b.email ? ' &middot; ' + b.email : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center">
+          <span class="badge-confirmed">Confirmed</span>
+          <button class="btn-cancel" onclick="cancelBooking(${b.id}, this)">Cancel</button>
+        </div>`;
+      list.appendChild(item);
+    });
+  } catch(e) {
+    list.innerHTML = '<div class="empty">Failed to load bookings.</div>';
+  }
+}
+
+async function cancelBooking(id, btn) {
+  btn.disabled = true; btn.textContent = '…';
+  try {
+    const res = await fetch(`${API}/api/cancel/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error();
+    showToast('Booking cancelled');
+    await loadBookings();
+    await loadSlots();
+  } catch(e) {
+    showToast('Cancel failed', true);
+    btn.disabled = false; btn.textContent = 'Cancel';
+  }
+}
+
+// ── Nav ──────────────────────────────────────────────────────────────────────
+function showSection(id, btn) {
+  ['available','bookings'].forEach(s => {
+    document.getElementById(`section-${s}`).style.display = s === id ? 'block' : 'none';
+  });
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (id === 'bookings') loadBookings();
+}
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+function showToast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = err ? '#D85A30' : '#1D9E75';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+init();
+</script>
+</body>
+</html>
